@@ -1,0 +1,62 @@
+diff --git a/Modules/Sensors/readers.swift b/Modules/Sensors/readers.swift
+index 6e6ee0a..bf5b1c1 100644
+--- a/Modules/Sensors/readers.swift
++++ b/Modules/Sensors/readers.swift
+@@ -71,6 +71,32 @@ internal class SensorsReader: Reader<Sensors_List> {
+         }
+     }
+     
++    // This 8940HX publishes telemetry in IORegistry rather than VirtualSMC.
++    // Use one read-only snapshot per poll. No user client or control calls.
++    private func zenSensors() -> [Sensor] {
++        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AMDZenPM"))
++        guard service != IO_OBJECT_NULL else { return [] }
++        defer { IOObjectRelease(service) }
++        guard let data = IORegistryEntryCreateCFProperty(service, "Sensors" as CFString,
++                kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
++              let seq = data["Seq"] as? NSNumber, seq.uint64Value > 0 else { return [] }
++        var rows = [Sensor]()
++        func append(_ key: String, _ name: String, _ type: SensorType, _ raw: Any?) {
++            guard let number = raw as? NSNumber else { return }
++            let value = number.doubleValue / 1000
++            guard type == .temperature ? (1...125).contains(value) : (0...500).contains(value) else { return }
++            rows.append(Sensor(key: key, name: name, value: value, group: .CPU,
++                               type: type, platforms: Platform.all))
++        }
++        append("ZenTdie", "CPU Tdie", .temperature, data["Tdie_mC"])
++        for (i, t) in (data["Tccd_mC"] as? [NSNumber] ?? []).enumerated() {
++            append("ZenCCD\(i+1)", "CPU CCD \(i+1)", .temperature, t)
++        }
++        append("ZenPackage", "CPU 封装功耗", .power, data["PackagePower_mW"])
++        append("ZenCores", "CPU 核心总功耗", .power, data["CoresPower_mW"])
++        return rows
++    }
++
+     private func sensors() -> [Sensor_p] {
+         var available: [String] = SMC.shared.getAllKeys()
+         var list: [Sensor_p] = []
+@@ -150,6 +176,9 @@ internal class SensorsReader: Reader<Sensors_List> {
+         }
+         results += self.initIOSensors()
+         #endif
++        if !results.contains(where: { $0.key == "TC0D" }) {
++            results += self.zenSensors()
++        }
+         results += self.initCalculatedSensors(results)
+         
+         return results
+@@ -157,8 +186,13 @@ internal class SensorsReader: Reader<Sensors_List> {
+     
+     public override func read() {
+         var sensors = self.list.sensors
+-        
++        let zen = self.zenSensors()
+         for i in sensors.indices {
++            if sensors[i].key.hasPrefix("Zen") {
++                guard let row = zen.first(where: { $0.key == sensors[i].key }) else { continue }
++                sensors[i].value = row.value
++                continue
++            }
+             guard sensors[i].group != .hid && !sensors[i].isComputed else { continue }
+             if !self.unknownSensorsState && sensors[i].group == .unknown { continue }
+             
