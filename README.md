@@ -5,8 +5,9 @@
 ## 使用
 
 1. 在终端运行 `ioreg -r -c AMDZenPM -l -w0 | grep '"Sensors"'`，确认存在传感器字典且多次读取时 Seq 递增。
-2. 退出原版 Stats。运行 `shasum -a 256 -c SHA256` 校验仓库文件。解压 [本机版应用](Stats-AMD-3.1.6-x86_64.zip)，将 Stats AMD.app 放到用户的 Applications 文件夹。此 x86_64 构建使用本地临时签名，未公证。其他机器建议从源码构建。
-3. 打开 Stats AMD，在「传感器」中开启模块。菜单栏选用堆叠组件，勾选 CPU Tdie 和 CPU 封装功耗。偏好设置与原版分开，历史数据目录共用，请勿同时运行两版。
+2. [从 GitHub Releases 下载最新版 Stats AMD](https://github.com/RivYayoi/Stats-AMD/releases/latest)。在 **Assets** 中下载应用压缩包和同名的 `.zip.sha256` 文件，按发布页说明校验。
+3. 退出原版 Stats，解压并将 `Stats AMD.app` 放到 `~/Applications`。此 x86_64 构建使用本地临时签名，未经 Apple 公证。其他机器建议从源码构建。
+4. 打开 Stats AMD，在「传感器」中开启模块。菜单栏选用堆叠组件，勾选 CPU Tdie 和 CPU 封装功耗。偏好设置与原版分开，历史数据目录共用，请勿同时运行两版。
 
 | 显示项 | AMDZenPM 字段 | 单位 |
 | --- | --- | --- |
